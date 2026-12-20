@@ -156,3 +156,26 @@ TEST_CASE("application::selector_register_retarget", "[application]") {
     REQUIRE(WriteRegister(0x1b, 3));
     REQUIRE(ms::selector.PlannedSlot() == 0);
 }
+
+// FLASH-1 : un bouton appuyé pendant que la poulie tourne (registre 0x24, « Moteurs du MMU » de l'imprimante) est perdu, comme
+// pendant une commande : il n'est pas rejoué à l'arrêt de la poulie
+TEST_CASE("application::button_during_pulley_service", "[application]") {
+    for (const auto button : { mui::Event::Left, mui::Event::Middle, mui::Event::Right }) {
+        Init(1);
+        REQUIRE(WriteRegister(0x24, uint16_t(1 << 8 | 10)));
+        REQUIRE(logic::pulleyService.Active());
+        Press(button);
+        for (uint32_t i = 0; i < 200000 && logic::pulleyService.Active(); ++i) {
+            Loop();
+        }
+        REQUIRE_FALSE(logic::pulleyService.Active());
+        for (int i = 0; i < 2000; ++i) {
+            Loop();
+        }
+        REQUIRE(application.currentCommand == &logic::noCommand);
+
+        // Poulie arrêtée : les boutons marchent de nouveau
+        Press(button);
+        REQUIRE(application.currentCommand != &logic::noCommand);
+    }
+}

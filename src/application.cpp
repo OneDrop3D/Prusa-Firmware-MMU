@@ -61,7 +61,13 @@ void __attribute__((noinline)) Application::CheckManualOperation() {
 
         lastCommandProcessedMs = ms - idleDelay; // prevent future overflows
 
-        if (currentCommand->State() != ProgressCode::OK || mg::globals.FilamentLoaded() > mg::FilamentLoadState::AtPulley || logic::pulleyService.Active() || !mui::userInput.AnyEvent()) {
+        if (logic::pulleyService.Active()) {
+            // OneDrop3D (FLASH-1) : comme pendant une commande, un appui fait pendant que la poulie tourne est perdu ; il
+            // serait sinon rejoué dès son arrêt (chargement, sélecteur)
+            mui::userInput.Clear();
+            return;
+        }
+        if (currentCommand->State() != ProgressCode::OK || mg::globals.FilamentLoaded() > mg::FilamentLoadState::AtPulley || !mui::userInput.AnyEvent()) {
             return;
         }
     }
